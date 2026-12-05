@@ -58,13 +58,49 @@
 	"mmcroot=/dev/mmcblk0p3 rw rootwait\0" \
 	"mmcargs=setenv bootargs console=${console},${baudrate} " \
 		"rootfstype=ext4 ssp1=mmc ram=64M net.ifnames=0 " \
-		"root=${mmcroot} debug\0" \
+		"root=${mmcroot} ${ab_bootargs} debug\0" \
 	"loadbootscript="  \
 		"ext4load mmc ${mmcdev}:${mmcpart} ${loadaddr} ${script};\0" \
 	"bootscript=echo Running bootscript from mmc ...; "	\
 		"source\0" \
 	"loadzimage=ext4load mmc ${mmcdev}:${mmcpart} ${loadaddr} ${zimage}\0" \
 	"loadfdt=ext4load mmc ${mmcdev}:${mmcpart} ${fdt_addr} ${fdt_file}\0" \
+	"ab_slot_select=" \
+		"if test -z \"${ab_boot_target}\"; then " \
+			"setenv ab_boot_target A; " \
+		"fi; " \
+		"if test -z \"${ab_unconfirmed}\"; then " \
+			"setenv ab_unconfirmed 0; " \
+		"fi; " \
+		"if test -z \"${ab_boot_attempts}\"; then " \
+			"setenv ab_boot_attempts 0; " \
+		"fi; " \
+		"if test \"${ab_unconfirmed}\" -eq 1; then " \
+			"setexpr ab_boot_attempts \"${ab_boot_attempts}\" + 1; " \
+			"if test \"${ab_boot_attempts}\" -ge 3; then " \
+				"echo A/B: boot attempts exceeded, falling back; " \
+				"if test \"${ab_boot_target}\" = A; then " \
+					"setenv ab_boot_target B; " \
+				"else " \
+					"setenv ab_boot_target A; " \
+				"fi; " \
+				"setenv ab_unconfirmed 0; " \
+				"setenv ab_boot_attempts 0; " \
+				"saveenv; " \
+			"else " \
+				"saveenv; " \
+			"fi; " \
+		"fi; " \
+		"if test \"${ab_boot_target}\" = A; then " \
+			"setenv mmcpart 3; " \
+			"setenv mmcroot /dev/mmcblk0p3 rw rootwait; " \
+			"setenv ab_slot A; " \
+		"else " \
+			"setenv mmcpart 6; " \
+			"setenv mmcroot /dev/mmcblk0p6 rw rootwait; " \
+			"setenv ab_slot B; " \
+		"fi; " \
+		"setenv ab_bootargs slot=\"${ab_slot}\";\0" \
 	"mmcboot=echo Booting from mmc ...; " \
 		"run mmcargs; " \
 		"if test ${boot_fdt} = yes || test ${boot_fdt} = try; then " \
@@ -84,12 +120,9 @@
 
 #define CONFIG_BOOTCOMMAND \
 	"mmc dev ${mmcdev}; if mmc rescan; then " \
-		"if run loadbootscript; then " \
-			"run bootscript; " \
-		"else " \
-			"if run loadzimage; then " \
-				"run mmcboot; " \
-			"fi; " \
+		"run ab_slot_select; " \
+		"if run loadzimage; then " \
+			"run mmcboot; " \
 		"fi; " \
 	"fi"
 
