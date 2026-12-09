@@ -34,8 +34,8 @@
 unsigned long do_go_exec(ulong (*entry)(int, char * const []),
 			 int argc, char *const argv[])
 {
-	ulong addr = (ulong)entry | 1;
-	entry = (void *)addr;
-
+	/* mx23-chumby RAM-load experiment: drop the ARMv7-M interworking '| 1'.
+	 * The entry point is ARM-state u-boot code; on this core bit[0] can only
+	 * hurt (Thumb switch) or be ignored. */
 	return entry(argc, argv);
 }
