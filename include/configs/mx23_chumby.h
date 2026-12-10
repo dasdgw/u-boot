@@ -50,6 +50,18 @@
 	"script=boot.scr\0"	\
 	"zimage=/boot/zImage\0" \
 	"console=ttyAMA0\0" \
+	/* Console routing: output to serial and the panel ("vga" is the cfb
+	 * console device); input stays on serial so loadb/kermit recovery
+	 * keeps working. If video init fails, iomux_doenv silently drops the
+	 * missing device and serial keeps working. */ \
+	"stdin=serial\0" \
+	"stdout=serial,vga\0" \
+	"stderr=serial\0" \
+	/* NanoVision NMA35QV65: 320x240 RGB666 at 6 MHz pixel clock. Timings
+	 * from the kernel's panel-simple nanovision_nma35qv65_mode; sync:3 =
+	 * HSYNC+VSYNC active-high. DE is left active-low (mxsfb default). */ \
+	"videomode=video=ctfb:x:320,y:240,depth:18,pclk_khz:6000," \
+		"le:38,ri:20,up:15,lo:4,hs:30,vs:3,sync:3,vmode:0\0" \
 	"fdt_file=/boot/imx23-chumby.dtb\0" \
 	"fdt_addr=0x41000000\0" \
 	"boot_fdt=try\0" \
@@ -122,9 +134,15 @@
 	"mmc dev ${mmcdev}; if mmc rescan; then " \
 		"run ab_slot_select; " \
 		"if run loadzimage; then " \
-			"run mmcboot; " \
+		"mw.l 0x80030008 0x00000001; " \
+		"run mmcboot; " \
 		"fi; " \
 	"fi"
+/* The mw.l above clears LCDIF CTRL.RUN (bit 0 via REG_CLR at base+8)
+ * so the kernel's atomic_enable starts LCDIF from a stopped state.
+ * Without this, the panel's horizontal sync does not resync when the
+ * kernel takes over from u-boot, causing a persistent rightward shift.
+ */
 
 /* The rest of the configuration is shared */
 #include <configs/mxs.h>
